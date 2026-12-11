@@ -1,0 +1,39 @@
+import {
+  BarcodeIcon,
+  BoxesIcon,
+  Grid3X3Icon,
+  HistoryIcon,
+  LayoutDashboardIcon,
+  PackagePlusIcon,
+  SettingsIcon,
+  ShirtIcon,
+  ShoppingCartIcon,
+  TagIcon,
+  TruckIcon,
+  type LucideIcon,
+} from "lucide-react";
+
+export type NavItem = { href: string; label: string; icon: LucideIcon };
+
+export const NAV_ITEMS: NavItem[] = [
+  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboardIcon },
+  { href: "/cassa", label: "Cassa", icon: ShoppingCartIcon },
+  { href: "/vendite", label: "Storico vendite", icon: HistoryIcon },
+  { href: "/articoli", label: "Articoli", icon: ShirtIcon },
+  { href: "/tabella", label: "Tabella incrociata", icon: Grid3X3Icon },
+  { href: "/inventario", label: "Inventario", icon: BoxesIcon },
+  { href: "/carico", label: "Carico magazzino", icon: PackagePlusIcon },
+  { href: "/etichette", label: "Etichette", icon: TagIcon },
+  { href: "/cerca", label: "Verifica barcode", icon: BarcodeIcon },
+  { href: "/fornitori", label: "Fornitori", icon: TruckIcon },
+];
+
+export const NAV_FOOTER: NavItem[] = [{ href: "/impostazioni", label: "Impostazioni", icon: SettingsIcon }];
+
+export const MOBILE_TABS: NavItem[] = [
+  { href: "/dashboard", label: "Home", icon: LayoutDashboardIcon },
+  { href: "/cassa", label: "Cassa", icon: ShoppingCartIcon },
+  { href: "/cerca", label: "Scansiona", icon: BarcodeIcon },
+  { href: "/articoli", label: "Articoli", icon: ShirtIcon },
+  { href: "/vendite", label: "Vendite", icon: HistoryIcon },
+];
