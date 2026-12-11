@@ -32,8 +32,9 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <div className="flex h-full flex-col">
       <div className="flex h-16 items-center gap-3 px-4">
-        <BrandMark size={36} />
-        <span className="text-[15px] font-semibold tracking-tight">12 District</span>
+        <BrandMark size={40} />
+        <span className="text-[17px] font-bold tracking-tight" aria-hidden>District</span>
+        <span className="sr-only">12 District</span>
       </div>
       <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-2" aria-label="Navigazione principale">
         {NAV_ITEMS.map((item) => (
