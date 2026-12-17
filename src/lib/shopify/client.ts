@@ -55,7 +55,7 @@ async function accessToken(cfg: ShopifyConfig): Promise<string> {
   return body.access_token;
 }
 
-export async function shopifyGraphql<T>(cfg: ShopifyConfig, query: string, variables: Record<string, unknown> = {}): Promise<T> {
+export async function shopifyGraphql<T>(cfg: ShopifyConfig, query: string, variables: Record<string, unknown> = {}, retried = false): Promise<T> {
   const token = await accessToken(cfg);
   let res: Response;
   try {
@@ -75,6 +75,15 @@ export async function shopifyGraphql<T>(cfg: ShopifyConfig, query: string, varia
   if (res.status === 404) throw new DomainError("Negozio Shopify non trovato: controlla SHOPIFY_STORE_DOMAIN.");
   const body = (await res.json().catch(() => null)) as { data?: T; errors?: { message: string }[] } | null;
   if (!res.ok || !body) throw new DomainError(`Errore Shopify (${res.status}).`);
-  if (body.errors?.length) throw new DomainError(`Errore Shopify: ${body.errors.map((e) => e.message).join("; ").slice(0, 300)}`);
+  if (body.errors?.length) {
+    // Permessi dell'app cambiati (nuova versione rilasciata): il token in memoria ha ancora i vecchi
+    // permessi. Se ne chiede uno nuovo e si riprova una volta sola.
+    const denied = body.errors.some((e) => /access denied|access scope/i.test(e.message));
+    if (denied && !cfg.adminToken && !retried) {
+      cachedToken = null;
+      return shopifyGraphql<T>(cfg, query, variables, true);
+    }
+    throw new DomainError(`Errore Shopify: ${body.errors.map((e) => e.message).join("; ").slice(0, 300)}`);
+  }
   return body.data as T;
 }
