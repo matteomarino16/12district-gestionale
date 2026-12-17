@@ -15,7 +15,7 @@ const MAX_SIDE = 2048;
 const MAX_PHOTOS = 10;
 
 /** Ridimensiona e converte in JPEG nel browser (anche le foto HEIC dell'iPhone arrivano già convertite da Safari). */
-async function prepare(file: File): Promise<{ blob: Blob; width: number; height: number }> {
+export async function preparePhoto(file: Blob): Promise<{ blob: Blob; width: number; height: number }> {
   const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
   const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
   const width = Math.round(bitmap.width * scale);
@@ -48,7 +48,7 @@ export function ProductPhotos({ productId, photos }: { productId: string; photos
     for (const [i, file] of list.entries()) {
       setUploading(`Carico la foto ${i + 1} di ${list.length}…`);
       try {
-        const { blob, width, height } = await prepare(file);
+        const { blob, width, height } = await preparePhoto(file);
         const fd = new FormData();
         fd.set("productId", productId);
         fd.set("photo", new File([blob], "foto.jpg", { type: "image/jpeg" }));

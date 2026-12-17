@@ -58,7 +58,7 @@ function uniqueError(err: unknown): never {
 }
 
 /** Crea le varianti mancanti; per quelle con quantità registra il carico (documento o giacenza iniziale). */
-async function insertVariants(
+export async function insertVariants(
   tx: DbTx,
   productId: string,
   drafts: VariantDraft[],

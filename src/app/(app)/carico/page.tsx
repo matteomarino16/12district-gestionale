@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { PackagePlusIcon, PlusIcon } from "lucide-react";
+import { FileSpreadsheetIcon, PackagePlusIcon, PlusIcon } from "lucide-react";
 import { EmptyState } from "@/components/common/empty-state";
 import { StatusBadge } from "@/components/common/status-badge";
 import { PageHeader } from "@/components/layout/page-header";
@@ -23,9 +23,14 @@ export default async function DocumentsPage({ searchParams }: PageProps<"/carico
   const type = pickEnum(param(sp, "tipo"), ["DDT", "INVOICE"] as const);
   const docs = await listDocuments(prisma, q, type);
   const newButton = (
-    <Link href="/carico/nuovo" className={buttonVariants()}>
-      <PlusIcon /> Nuovo documento
-    </Link>
+    <>
+      <Link href="/estrapola-prodotti" className={buttonVariants({ variant: "outline" })}>
+        <FileSpreadsheetIcon /> Da file (Excel, PDF, Word)
+      </Link>
+      <Link href="/carico/nuovo" className={buttonVariants()}>
+        <PlusIcon /> Nuovo documento
+      </Link>
+    </>
   );
   return (
     <>
