@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { AddVariantsForm } from "@/components/products/add-variants-form";
 import { GridEditor } from "@/components/products/grid-editor";
 import { ProductFlagButton } from "@/components/products/product-flag-button";
+import { ProductPhotos } from "@/components/products/product-photos";
 import { BarcodeEditor, DeleteVariantButton, StockEditor, VariantNameEditor } from "@/components/products/variant-actions";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -16,6 +17,7 @@ import { requireUser } from "@/lib/auth/dal";
 import { prisma } from "@/lib/db/client";
 import { formatCivilDate, formatDateTime, formatMoney } from "@/lib/format";
 import { uuid } from "@/lib/validation/common";
+import { listProductImages } from "@/modules/products/images";
 import { getProductDetail } from "@/modules/products/service";
 import { DOC_TYPE_LABELS } from "@/modules/purchases/service";
 import { KIND_LABELS } from "@/modules/sales/service";
@@ -29,9 +31,10 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
   const { id } = await params;
   const editGrid = (await searchParams).modifica === "1";
   if (!uuid.safeParse(id).success) notFound();
-  const [detail, docs] = await Promise.all([
+  const [detail, docs, photos] = await Promise.all([
     getProductDetail(prisma, id),
     prisma.purchaseDocument.findMany({ orderBy: [{ date: "desc" }, { createdAt: "desc" }], take: 30, include: { supplier: { select: { name: true } } } }),
+    listProductImages(prisma, id),
   ]);
   if (!detail) notFound();
   const { product: p, variants, grid, saleLines, movements } = detail;
@@ -93,6 +96,13 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
           </CardHeader>
         </Card>
       </div>
+
+      <section className="mb-6 space-y-3">
+        <h2 id="foto" className="scroll-mt-24 text-lg font-semibold">
+          Foto
+        </h2>
+        <ProductPhotos productId={p.id} photos={photos.map((f) => ({ id: f.id, url: f.url, shopifyMediaId: f.shopifyMediaId }))} />
+      </section>
 
       <section className="mb-6 space-y-3">
         <h2 id="tabella" className="scroll-mt-24 text-lg font-semibold">

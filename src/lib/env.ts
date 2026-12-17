@@ -17,6 +17,8 @@ const envSchema = z.object({
   COOKIE_SECURE: booleanish,
   /** Se "true", l'IP client viene letto da X-Forwarded-For (solo dietro un reverse proxy fidato). */
   TRUST_PROXY: z.enum(["true", "false"]).default("false"),
+  /** Vercel Blob: dove si salvano le foto degli articoli. Se manca (in locale) si usa storage/foto. */
+  BLOB_READ_WRITE_TOKEN: z.string().optional(),
   UPLOAD_DIR: z.string().default("./storage/documents"),
   BACKUP_DIR: z.string().default("./backups"),
   /** Segreto condiviso con il cron di Vercel (Authorization: Bearer …). Almeno 32 caratteri. */

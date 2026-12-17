@@ -21,6 +21,8 @@ const nextConfig: NextConfig = {
     // passando da una sezione all'altra la risposta è immediata. Ogni modifica (Server Action con
     // revalidatePath) svuota comunque la cache, quindi i dati mostrati restano aggiornati.
     staleTimes: { dynamic: 30 },
+    // Le foto degli articoli arrivano già rimpicciolite dal browser (circa 0,3–1 MB).
+    serverActions: { bodySizeLimit: "5mb" },
   },
   turbopack: {
     rules: {

@@ -50,7 +50,7 @@ async function existingVariants(cfg: ShopifyConfig, productId: string): Promise<
 const PRODUCT_SET = `
 mutation SyncProduct($input: ProductSetInput!, $identifier: ProductSetIdentifiers) {
   productSet(input: $input, identifier: $identifier, synchronous: true) {
-    product { id handle }
+    product { id handle media(first: 50) { nodes { id } } }
     userErrors { field message }
   }
 }`;
@@ -70,7 +70,10 @@ export type SyncResult = { ok: true; handle: string; warning?: string } | { ok: 
 export async function syncProductToShopify(db: Db, userId: string, productId: string): Promise<SyncResult> {
   const cfg = shopifyConfig();
   if (!cfg) return { ok: false, error: "Shopify non è ancora collegato: mancano le credenziali (vedi Impostazioni → Shopify)." };
-  const p = await db.product.findUnique({ where: { id: productId }, include: { variants: true } });
+  const p = await db.product.findUnique({
+    where: { id: productId },
+    include: { variants: true, images: { orderBy: [{ position: "asc" }, { createdAt: "asc" }] } },
+  });
   if (!p) return { ok: false, error: "Articolo non trovato." };
   try {
     if (p.variants.length === 0) throw new DomainError("L'articolo non ha taglie/colori.");
@@ -128,7 +131,20 @@ export async function syncProductToShopify(db: Db, userId: string, productId: st
     if (p.shopifyDescription?.trim()) input.descriptionHtml = descriptionToHtml(p.shopifyDescription);
     if (!shopId) input.handle = shopifyHandle(p.description, p.internalCode);
 
-    const data = await shopifyGraphql<{ productSet: { product: { id: string; handle: string } | null; userErrors: { field: string[] | null; message: string }[] } }>(
+    // Foto: Shopify le scarica dall'indirizzo pubblico. Quelle già caricate si richiamano per id
+    // (niente doppioni). Se nel gestionale non ci sono foto, non si tocca la galleria su Shopify.
+    const images = p.images.filter((img) => img.shopifyMediaId || img.url.startsWith("https://"));
+    const skippedPhotos = p.images.length - images.length;
+    if (images.length > 0) {
+      const title = (input.title as string) || p.description;
+      input.files = images.map((img, i) =>
+        img.shopifyMediaId
+          ? { id: img.shopifyMediaId }
+          : { originalSource: img.url, contentType: "IMAGE", alt: images.length > 1 ? `${title} – foto ${i + 1}` : title },
+      );
+    }
+
+    const data = await shopifyGraphql<{ productSet: { product: { id: string; handle: string; media: { nodes: { id: string }[] } } | null; userErrors: { field: string[] | null; message: string }[] } }>(
       cfg,
       PRODUCT_SET,
       { input, identifier: shopId ? { id: shopId } : { handle: input.handle } },
@@ -139,7 +155,13 @@ export async function syncProductToShopify(db: Db, userId: string, productId: st
     }
     const product = data.productSet.product;
 
+    // Shopify restituisce le foto nello stesso ordine: si salva l'id per i prossimi caricamenti.
+    if (images.length > 0 && product.media?.nodes.length === images.length) {
+      await db.$transaction(images.map((img, i) => db.productImage.update({ where: { id: img.id }, data: { shopifyMediaId: product.media.nodes[i].id } })));
+    }
+
     let warning: string | undefined;
+    if (skippedPhotos > 0) warning = `${skippedPhotos} foto salvate solo su questo computer non sono state inviate (serve il gestionale online).`;
     if (p.online) {
       const pub = await onlineStorePublication(cfg);
       if (!pub) warning = "Caricato, ma non ho potuto pubblicarlo sul Negozio online (manca il permesso pubblicazioni): pubblicalo da Shopify.";

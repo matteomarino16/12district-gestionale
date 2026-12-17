@@ -81,6 +81,45 @@ describe("caricamento su Shopify", () => {
     expect(input.variants.find((v) => v.sku === m.barcode)?.id).toBe("gid://shopify/ProductVariant/7");
   });
 
+  it("invia le foto e la volta dopo le richiama per id, senza doppioni", async () => {
+    const p = await makeProduct(db, userId);
+    await db.productImage.createMany({
+      data: [
+        { productId: p.id, url: "https://x.public.blob.vercel-storage.com/a.jpg", pathname: "a.jpg", position: 0 },
+        { productId: p.id, url: "https://x.public.blob.vercel-storage.com/b.jpg", pathname: "b.jpg", position: 1 },
+        { productId: p.id, url: "/api/foto/locale.jpg", pathname: "local:locale.jpg", position: 2 },
+      ],
+    });
+    const media = { nodes: [{ id: "gid://shopify/MediaImage/1" }, { id: "gid://shopify/MediaImage/2" }] };
+    mockShopify((c) => {
+      if (c.query.includes("locations")) return { locations: { nodes: [{ id: "gid://shopify/Location/1" }] } };
+      if (c.query.includes("variants(first")) return { product: { variants: { nodes: [] } } };
+      if (c.query.includes("productSet")) return { productSet: { product: { id: "gid://shopify/Product/99", handle: "x", media }, userErrors: [] } };
+      throw new Error("query inattesa");
+    });
+    const first = await syncProductToShopify(db, userId, p.id);
+    expect(first).toMatchObject({ ok: true, warning: expect.stringContaining("1 foto") });
+    const files1 = (calls.find((c) => c.query.includes("productSet"))!.variables.input as { files: Record<string, string>[] }).files;
+    expect(files1).toEqual([
+      expect.objectContaining({ originalSource: "https://x.public.blob.vercel-storage.com/a.jpg", contentType: "IMAGE" }),
+      expect.objectContaining({ originalSource: "https://x.public.blob.vercel-storage.com/b.jpg" }),
+    ]);
+
+    await syncProductToShopify(db, userId, p.id);
+    const files2 = (calls.findLast((c) => c.query.includes("productSet"))!.variables.input as { files: Record<string, string>[] }).files;
+    expect(files2).toEqual([{ id: "gid://shopify/MediaImage/1" }, { id: "gid://shopify/MediaImage/2" }]);
+  });
+
+  it("senza foto nel gestionale non tocca la galleria su Shopify", async () => {
+    const p = await makeProduct(db, userId);
+    mockShopify((c) => {
+      if (c.query.includes("locations")) return { locations: { nodes: [{ id: "gid://shopify/Location/1" }] } };
+      return { productSet: { product: { id: "gid://shopify/Product/99", handle: "x", media: { nodes: [] } }, userErrors: [] } };
+    });
+    await syncProductToShopify(db, userId, p.id);
+    expect(calls.find((c) => c.query.includes("productSet"))!.variables.input).not.toHaveProperty("files");
+  });
+
   it("registra l'errore di Shopify sull'articolo", async () => {
     const p = await makeProduct(db, userId);
     mockShopify((c) => {
