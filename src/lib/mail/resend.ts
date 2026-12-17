@@ -48,7 +48,14 @@ export async function sendBatch(messages: MailMessage[], idempotencyKey?: string
   const body = (await res.json().catch(() => null)) as { data?: { id: string }[]; message?: string } | null;
   if (!res.ok) {
     if (res.status === 401 || res.status === 403) throw new DomainError(`Resend ha rifiutato la chiave o il mittente: ${body?.message ?? res.status}. Controlla RESEND_API_KEY e che il dominio del mittente sia verificato.`);
-    if (res.status === 429) throw new DomainError("Troppe mail in poco tempo: riprova tra un minuto, l'invio riprende da dove si era fermato.");
+    if (res.status === 429) {
+      const daily = /daily|quota/i.test(body?.message ?? "");
+      throw new DomainError(
+        daily
+          ? "Raggiunto il limite di mail per oggi del piano Resend (gratis: 100 al giorno). Domani premi \"Riprendi invio\": continua da dove si era fermato, senza doppioni."
+          : "Troppe mail in poco tempo: riprova tra un minuto, l'invio riprende da dove si era fermato.",
+      );
+    }
     throw new DomainError(`Invio non riuscito: ${body?.message ?? `errore ${res.status}`}`);
   }
   return (body?.data ?? []).map((d) => d.id);
