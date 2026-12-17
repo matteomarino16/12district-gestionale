@@ -121,7 +121,15 @@ export default async function SalePage({ params }: PageProps<"/vendite/[id]">) {
               {sale.customerName && (
                 <div className="flex justify-between">
                   <dt className="text-muted-foreground">Cliente</dt>
-                  <dd>{sale.customerName}</dd>
+                  <dd>
+                    {sale.customerId ? (
+                      <Link href={`/clienti/${sale.customerId}`} className="underline">
+                        {sale.customerName}
+                      </Link>
+                    ) : (
+                      sale.customerName
+                    )}
+                  </dd>
                 </div>
               )}
             </dl>

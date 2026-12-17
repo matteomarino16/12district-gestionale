@@ -5,10 +5,12 @@ import Link from "next/link";
 import { ArrowDownLeftIcon, ArrowUpRightIcon, CheckCircle2Icon, Loader2Icon, MinusIcon, PlusIcon, Trash2Icon, XIcon } from "lucide-react";
 import { toast } from "sonner";
 import { ScanInput } from "@/components/barcode/scan-input";
+import { CustomerPicker } from "@/components/cassa/customer-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatCivilDate, formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import type { CustomerOption } from "@/modules/customers/service";
 import { computeSale } from "@/modules/sales/calc";
 import {
   createSaleAction,
@@ -53,7 +55,7 @@ function variantLabel(i: ScanItem) {
   return `${i.color} · ${i.size}`;
 }
 
-export function Pos() {
+export function Pos({ initialCustomer = null }: { initialCustomer?: CustomerOption | null }) {
   const [mode, setMode] = useState<Mode>("vendita");
   const [target, setTarget] = useState<Target>("OUT");
   const [outRows, setOutRows] = useState<OutRow[]>([]);
@@ -62,7 +64,7 @@ export function Pos() {
   const [discountType, setDiscountType] = useState<"percent" | "amount">("percent");
   const [discountValue, setDiscountValue] = useState("");
   const [payment, setPayment] = useState<(typeof PAYMENTS)[number]["id"]>("CASH");
-  const [customer, setCustomer] = useState("");
+  const [customer, setCustomer] = useState<CustomerOption | null>(initialCustomer);
   const [busy, startLookup] = useTransition();
   const [saving, startSave] = useTransition();
   const [last, setLast] = useState<{ id: string; number: number; kind: string; total: string } | null>(null);
@@ -138,7 +140,7 @@ export function Pos() {
     setOutRows([]);
     setInRows([]);
     setDiscountValue("");
-    setCustomer("");
+    setCustomer(null);
     setPayment("CASH");
     setTarget(mode === "vendita" ? "OUT" : "IN");
   };
@@ -162,7 +164,7 @@ export function Pos() {
           })),
           discount,
           paymentMethod: payment,
-          customerName: customer.trim() || null,
+          customerId: customer?.id ?? null,
         });
       } catch {
         toast.error("Operazione non registrata: connessione assente o app aggiornata. Ricarica la pagina.");
@@ -420,7 +422,7 @@ export function Pos() {
             </div>
           </div>
         )}
-        <Input value={customer} onChange={(e) => setCustomer(e.target.value)} placeholder="Nome cliente (facoltativo)" aria-label="Nome cliente" />
+        <CustomerPicker value={customer} onChange={setCustomer} />
 
         <div className="flex gap-2">
           <Button type="button" variant="outline" onClick={reset} disabled={!totals || saving}>

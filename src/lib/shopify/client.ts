@@ -33,6 +33,11 @@ export function shopifyConfig(): ShopifyConfig | null {
 let cachedToken: { value: string; expiresAt: number; domain: string } | null = null;
 
 async function accessToken(cfg: ShopifyConfig): Promise<string> {
+  if (!cfg.domain.endsWith(".myshopify.com")) {
+    throw new DomainError(
+      `SHOPIFY_STORE_DOMAIN è "${cfg.domain}": serve l'indirizzo interno che finisce con .myshopify.com (Shopify → Impostazioni → Domini), non il dominio del sito.`,
+    );
+  }
   if (cfg.adminToken) return cfg.adminToken;
   if (cachedToken && cachedToken.domain === cfg.domain && cachedToken.expiresAt > Date.now()) return cachedToken.value;
   const res = await fetch(`https://${cfg.domain}/admin/oauth/access_token`, {

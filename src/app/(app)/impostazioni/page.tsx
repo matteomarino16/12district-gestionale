@@ -9,6 +9,7 @@ import { requireSession } from "@/lib/auth/dal";
 import { prisma } from "@/lib/db/client";
 import { getEnv } from "@/lib/env";
 import { formatDateTime } from "@/lib/format";
+import { mailConfigured } from "@/lib/mail/resend";
 import { shopifyConfigured } from "@/modules/shopify/service";
 import { revokeOtherSessionsAction, revokeSessionAction } from "@/modules/auth/actions";
 import { ChangePasswordForm } from "./change-password-form";
@@ -44,6 +45,7 @@ export default async function SettingsPage() {
   const session = await requireSession();
   const env = getEnv();
   const shopify = shopifyConfigured();
+  const mail = mailConfigured();
   const [user, sessions] = await Promise.all([
     prisma.user.findUniqueOrThrow({
       where: { id: session.user.id },
@@ -88,6 +90,33 @@ export default async function SettingsPage() {
               <li>Fai Redeploy: qui comparirà &quot;Collegamento a Shopify attivo&quot; con il pulsante di prova.</li>
             </ol>
           )}
+        </CardContent>
+      </Card>
+      <h2 id="newsletter" className="mb-3 scroll-mt-4 text-lg font-semibold">
+        Newsletter
+      </h2>
+      <Card className="mb-8">
+        <CardHeader>
+          <CardTitle>{mail ? "Invio delle mail attivo" : "Invio delle mail non ancora attivo"}</CardTitle>
+          <CardDescription>
+            {mail
+              ? `Mittente: ${env.NEWSLETTER_FROM}. Le mail partono dalla pagina Newsletter.`
+              : "Le mail della newsletter si possono già preparare. Per inviarle serve un servizio email: usiamo Resend (gratis fino a 3.000 mail al mese)."}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3 text-sm">
+          {!mail && (
+            <ol className="list-decimal space-y-1 pl-5 text-muted-foreground">
+              <li>Su Vercel → progetto → Integrations cerca &quot;Resend&quot;, installalo e collegalo al progetto: aggiunge da solo RESEND_API_KEY.</li>
+              <li>In Resend → Domains aggiungi 12district.com e copia i record DNS su Shopify → Impostazioni → Domini → 12district.com → Impostazioni DNS.</li>
+              <li>
+                Su Vercel aggiungi <code>NEWSLETTER_FROM</code> = <code>12 District &lt;news@12district.com&gt;</code>, poi fai Redeploy.
+              </li>
+            </ol>
+          )}
+          <p className="text-muted-foreground">
+            In fondo alle mail compaiono {env.STORE_ADDRESS ? <>l&apos;indirizzo &quot;{env.STORE_ADDRESS}&quot;</> : <>il nome del negozio (aggiungi <code>STORE_ADDRESS</code> per mostrare anche l&apos;indirizzo)</>} e il link per disiscriversi.
+          </p>
         </CardContent>
       </Card>
       <h2 className="mb-3 text-lg font-semibold">Account</h2>

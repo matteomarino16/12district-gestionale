@@ -31,6 +31,15 @@ const envSchema = z.object({
   /** Sede di magazzino Shopify dove scrivere le quantità (se vuoto: la prima sede attiva). */
   SHOPIFY_LOCATION_ID: z.string().optional(),
   SHOPIFY_API_VERSION: z.string().default("2026-10"),
+  /** Indirizzo del negozio, stampato in fondo alle mail della newsletter. */
+  STORE_ADDRESS: z.string().optional(),
+  /** Sito del negozio (es. https://www.12district.com): link del logo e dei pulsanti nelle mail. */
+  STORE_WEBSITE: z.string().url().optional(),
+  /** Newsletter: chiave API di Resend e mittente (es. "12 District <news@12district.com>"). */
+  RESEND_API_KEY: z.string().optional(),
+  NEWSLETTER_FROM: z.string().optional(),
+  /** Indirizzo a cui arrivano le risposte dei clienti (facoltativo). */
+  NEWSLETTER_REPLY_TO: z.string().optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;

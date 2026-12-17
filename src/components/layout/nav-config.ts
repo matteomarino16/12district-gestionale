@@ -1,4 +1,6 @@
 import {
+  MailIcon,
+  UsersIcon,
   BarcodeIcon,
   BoxesIcon,
   Grid3X3Icon,
@@ -19,6 +21,8 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboardIcon },
   { href: "/cassa", label: "Cassa", icon: ShoppingCartIcon },
   { href: "/vendite", label: "Storico vendite", icon: HistoryIcon },
+  { href: "/clienti", label: "Clienti", icon: UsersIcon },
+  { href: "/newsletter", label: "Newsletter", icon: MailIcon },
   { href: "/articoli", label: "Articoli", icon: ShirtIcon },
   { href: "/tabella", label: "Tabella incrociata", icon: Grid3X3Icon },
   { href: "/inventario", label: "Inventario", icon: BoxesIcon },

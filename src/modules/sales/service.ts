@@ -32,6 +32,8 @@ export const saleRequestSchema = z.object({
     .optional(),
   paymentMethod: z.enum(["CASH", "CARD", "MIXED", "OTHER"]).nullable().optional(),
   customerName: z.string().trim().max(120).nullable().optional(),
+  /** Cliente registrato (scheda Clienti). */
+  customerId: z.uuid().nullable().optional(),
   notes: z.string().trim().max(1000).nullable().optional(),
 });
 export type SaleRequest = z.infer<typeof saleRequestSchema>;
@@ -87,6 +89,13 @@ export async function createSale(db: Db, userId: string, req: SaleRequest, saleD
       }
     }
 
+    let customerName = req.customerName || null;
+    if (req.customerId) {
+      const c = await tx.customer.findUnique({ where: { id: req.customerId }, select: { firstName: true, lastName: true } });
+      if (!c) throw new DomainError("Il cliente scelto non esiste più. Selezionalo di nuovo.");
+      customerName = `${c.firstName} ${c.lastName}`.trim();
+    }
+
     const totals = computeSale(outCalc, inCalc, req.discount ?? null);
     const needsPayment = !new Decimal(totals.total).isZero();
     const sale = await tx.sale.create({
@@ -98,7 +107,8 @@ export async function createSale(db: Db, userId: string, req: SaleRequest, saleD
         discount: totals.discount,
         total: totals.total,
         paymentMethod: needsPayment ? ((req.paymentMethod ?? "CASH") as PaymentMethod) : null,
-        customerName: req.customerName || null,
+        customerName,
+        customerId: req.customerId ?? null,
         notes: req.notes || null,
         userId,
       },
