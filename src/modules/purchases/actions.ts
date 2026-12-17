@@ -7,7 +7,7 @@ import { DomainError, domainErrorState, zodFieldErrors, type FormState } from "@
 import { requireUser } from "@/lib/auth/dal";
 import { prisma } from "@/lib/db/client";
 import { formDataToObject, optionalMoney, uuid } from "@/lib/validation/common";
-import { addDocumentLine, createDocument, deleteDocument, documentInputSchema, removeDocumentLine, updateDocument } from "./service";
+import { addDocumentLine, createDocument, deleteDocument, documentInputSchema, removeDocumentLine, updateDocument, updateDocumentLineQuantity } from "./service";
 
 export async function createDocumentAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const user = await requireUser();
@@ -57,6 +57,13 @@ export async function addDocumentLineAction(documentId: string, variantId: strin
   if (!d.success || !v.success) return { ok: false, error: "Dati non validi." };
   if (!cost.success) return { ok: false, error: "Costo non valido." };
   return run(() => addDocumentLine(prisma, user.id, d.data, v.data, Number(quantity), cost.data), `Caricati ${quantity} pz`);
+}
+
+export async function updateDocumentLineQuantityAction(lineId: string, quantity: number): Promise<SimpleActionResult> {
+  const user = await requireUser();
+  const id = uuid.safeParse(lineId);
+  if (!id.success) return { ok: false, error: "Riga non valida." };
+  return run(() => updateDocumentLineQuantity(prisma, user.id, id.data, Number(quantity)), "Quantità aggiornata");
 }
 
 export async function removeDocumentLineAction(lineId: string): Promise<SimpleActionResult> {

@@ -23,6 +23,14 @@ const envSchema = z.object({
   CRON_SECRET: z.string().min(32).optional(),
   /** Nome del negozio stampato su etichette e scontrini. */
   STORE_NAME: z.string().default("12 District"),
+  /** Shopify (facoltativo): dominio nomenegozio.myshopify.com e credenziali dell'app. */
+  SHOPIFY_STORE_DOMAIN: z.string().optional(),
+  SHOPIFY_CLIENT_ID: z.string().optional(),
+  SHOPIFY_CLIENT_SECRET: z.string().optional(),
+  SHOPIFY_ADMIN_TOKEN: z.string().optional(),
+  /** Sede di magazzino Shopify dove scrivere le quantità (se vuoto: la prima sede attiva). */
+  SHOPIFY_LOCATION_ID: z.string().optional(),
+  SHOPIFY_API_VERSION: z.string().default("2026-10"),
 });
 
 export type Env = z.infer<typeof envSchema>;

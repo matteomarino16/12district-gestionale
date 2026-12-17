@@ -4,7 +4,7 @@ import { Grid3X3Icon } from "lucide-react";
 import { ScanNavigate } from "@/components/barcode/scan-navigate";
 import { EmptyState } from "@/components/common/empty-state";
 import { PageHeader } from "@/components/layout/page-header";
-import { CrossGridTable } from "@/components/products/cross-grid";
+import { GridEditor } from "@/components/products/grid-editor";
 import { requireUser } from "@/lib/auth/dal";
 import { prisma } from "@/lib/db/client";
 import { formatMoney } from "@/lib/format";
@@ -58,7 +58,7 @@ export default async function CrossTablePage({ searchParams }: PageProps<"/tabel
                 </p>
               </div>
               {highlight && productIds.length === 1 && <p className="text-sm">Barcode letto: <span className="font-semibold">{highlight}</span></p>}
-              <CrossGridTable grid={buildCrossGrid(p.variants, sold)} />
+              <GridEditor key={p.variants.map((v) => `${v.id}${v.color}${v.size}${v.stock}`).join()} productId={p.id} grid={buildCrossGrid(p.variants, sold)} />
             </section>
           ))}
         </div>

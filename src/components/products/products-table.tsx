@@ -5,7 +5,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { StatusBadge } from "@/components/common/status-badge";
-import { Button } from "@/components/ui/button";
+import { ShopifySyncButton } from "@/components/shopify/shopify-buttons";
+import { PencilIcon } from "lucide-react";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatMoney } from "@/lib/format";
 import { setProductFlagAction } from "@/modules/products/actions";
@@ -74,6 +76,7 @@ export function ProductsTable({ rows, header }: { rows: ProductRow[]; header: Re
           <Link href={`/etichette?articoli=${ids.join(",")}`} className="rounded-full px-3 py-1 font-medium hover:bg-muted">
             Stampa etichette
           </Link>
+          <ShopifySyncButton ids={ids} size="sm" variant="default" label={`Carica su Shopify (${ids.length})`} />
           <a href={`/api/shopify-export?ids=${ids.join(",")}`} className="rounded-full px-3 py-1 font-medium hover:bg-muted">
             Esporta CSV Shopify
           </a>
@@ -105,6 +108,9 @@ export function ProductsTable({ rows, header }: { rows: ProductRow[]; header: Re
               <TableHead className="text-right">Venduti</TableHead>
               <TableHead className="text-center">Online</TableHead>
               <TableHead className="text-center">Shopify</TableHead>
+              <TableHead className="w-10">
+                <span className="sr-only">Modifica</span>
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -134,7 +140,16 @@ export function ProductsTable({ rows, header }: { rows: ProductRow[]; header: Re
                 </TableCell>
                 <TableCell className="text-right tabular-nums text-muted-foreground">{formatMoney(r.costPrice)}</TableCell>
                 <TableCell className="text-right font-medium tabular-nums">{formatMoney(r.salePrice)}</TableCell>
-                <TableCell className={`text-right tabular-nums ${r.stock < 0 ? "text-red-600" : r.stock === 0 ? "text-muted-foreground" : ""}`}>{r.stock}</TableCell>
+                <TableCell className="text-right">
+                  <Link
+                    href={`/articoli/${r.id}?modifica=1#tabella`}
+                    title="Modifica quantità e taglie"
+                    className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 tabular-nums hover:bg-muted ${r.stock < 0 ? "text-red-600" : r.stock === 0 ? "text-muted-foreground" : ""}`}
+                  >
+                    {r.stock}
+                    <PencilIcon className="size-3 opacity-40" />
+                  </Link>
+                </TableCell>
                 <TableCell className="text-right tabular-nums">{r.sold > 0 ? <StatusBadge tone="success">{r.sold}</StatusBadge> : <span className="text-muted-foreground">no</span>}</TableCell>
                 <TableCell className="text-center">
                   <input
@@ -155,6 +170,11 @@ export function ProductsTable({ rows, header }: { rows: ProductRow[]; header: Re
                     onChange={() => apply([r.id], "shopifySync", !r.shopifySync)}
                     className="size-4 accent-emerald-600"
                   />
+                </TableCell>
+                <TableCell>
+                  <Link href={`/articoli/${r.id}/modifica`} className={buttonVariants({ variant: "ghost", size: "icon-xs" })} aria-label={`Modifica ${r.internalCode}`} title="Modifica articolo">
+                    <PencilIcon />
+                  </Link>
                 </TableCell>
               </TableRow>
             ))}

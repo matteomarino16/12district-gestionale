@@ -74,6 +74,23 @@ export async function addDocumentLine(db: Db, userId: string, documentId: string
   });
 }
 
+/** Corregge la quantità di una riga del documento: la giacenza segue la differenza. */
+export async function updateDocumentLineQuantity(db: Db, userId: string, lineId: string, quantity: number) {
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100_000) throw new DomainError("Quantità non valida (per togliere la riga usa il cestino).");
+  await db.$transaction(async (tx) => {
+    const line = await tx.purchaseLine.findUnique({ where: { id: lineId } });
+    if (!line) throw new DomainError("Riga non trovata.");
+    const delta = quantity - line.quantity;
+    if (delta === 0) return;
+    await tx.purchaseLine.update({ where: { id: lineId }, data: { quantity } });
+    await tx.productVariant.update({ where: { id: line.variantId }, data: { stock: { increment: delta } } });
+    await tx.stockMovement.create({
+      data: { variantId: line.variantId, type: delta > 0 ? "LOAD" : "ADJUST", quantity: delta, purchaseDocumentId: line.documentId, note: "Quantità del carico corretta" },
+    });
+    await audit(tx, { userId, action: "purchase.line.quantity", entityType: "PurchaseDocument", entityId: line.documentId, summary: `${line.quantity} → ${quantity}` });
+  });
+}
+
 export async function removeDocumentLine(db: Db, userId: string, lineId: string) {
   await db.$transaction(async (tx) => {
     const line = await tx.purchaseLine.findUnique({ where: { id: lineId } });

@@ -5,7 +5,7 @@ import { EmptyState } from "@/components/common/empty-state";
 import { CountStat, MoneyStat } from "@/components/common/stat-card";
 import { StatusBadge } from "@/components/common/status-badge";
 import { PageHeader } from "@/components/layout/page-header";
-import { StockEditor } from "@/components/products/variant-actions";
+import { StockEditor, VariantNameEditor } from "@/components/products/variant-actions";
 import { ListToolbar } from "@/components/tables/list-toolbar";
 import { buttonVariants } from "@/components/ui/button";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -110,8 +110,9 @@ export default async function InventoryPage({ searchParams }: PageProps<"/invent
                   </TableCell>
                   <TableCell className="hidden md:table-cell">{r.sector ?? "—"}</TableCell>
                   <TableCell className="hidden md:table-cell">{r.season ?? "—"}</TableCell>
-                  <TableCell>{r.color}</TableCell>
-                  <TableCell className="font-medium">{r.size}</TableCell>
+                  <TableCell colSpan={2}>
+                    <VariantNameEditor variantId={r.variantId} color={r.color} size={r.size} />
+                  </TableCell>
                   <TableCell className="hidden font-mono text-xs lg:table-cell">{r.barcode}</TableCell>
                   <TableCell className="text-right tabular-nums text-muted-foreground">{formatMoney(r.costPrice)}</TableCell>
                   <TableCell className="text-right tabular-nums">{formatMoney(r.salePrice)}</TableCell>

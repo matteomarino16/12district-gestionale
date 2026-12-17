@@ -3,11 +3,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArchiveIcon, PencilIcon, TagIcon } from "lucide-react";
 import { StatusBadge } from "@/components/common/status-badge";
+import { ShopifySyncButton } from "@/components/shopify/shopify-buttons";
 import { PageHeader } from "@/components/layout/page-header";
 import { AddVariantsForm } from "@/components/products/add-variants-form";
-import { CrossGridTable } from "@/components/products/cross-grid";
+import { GridEditor } from "@/components/products/grid-editor";
 import { ProductFlagButton } from "@/components/products/product-flag-button";
-import { BarcodeEditor, DeleteVariantButton, StockEditor } from "@/components/products/variant-actions";
+import { BarcodeEditor, DeleteVariantButton, StockEditor, VariantNameEditor } from "@/components/products/variant-actions";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -23,9 +24,10 @@ export const metadata: Metadata = { title: "Articolo" };
 
 const MOVEMENT_LABELS = { LOAD: "Carico", SALE: "Vendita", RETURN: "Rientro", ADJUST: "Rettifica", VOID: "Annullo" } as const;
 
-export default async function ProductPage({ params }: PageProps<"/articoli/[id]">) {
+export default async function ProductPage({ params, searchParams }: PageProps<"/articoli/[id]">) {
   await requireUser();
   const { id } = await params;
+  const editGrid = (await searchParams).modifica === "1";
   if (!uuid.safeParse(id).success) notFound();
   const [detail, docs] = await Promise.all([
     getProductDetail(prisma, id),
@@ -48,6 +50,7 @@ export default async function ProductPage({ params }: PageProps<"/articoli/[id]"
             <Link href={`/articoli/${p.id}/modifica`} className={buttonVariants({ variant: "outline" })}>
               <PencilIcon /> Modifica
             </Link>
+            <ShopifySyncButton ids={[p.id]} />
             <ProductFlagButton id={p.id} flag="archived" value={!p.archived} label={p.archived ? "Ripristina" : "Archivia"} icon={<ArchiveIcon />} />
           </>
         }
@@ -56,6 +59,8 @@ export default async function ProductPage({ params }: PageProps<"/articoli/[id]"
         {p.archived && <StatusBadge tone="muted">Archiviato</StatusBadge>}
         <StatusBadge tone={p.online ? "success" : "muted"}>{p.online ? "Online sul sito" : "Non online"}</StatusBadge>
         <StatusBadge tone={p.shopifySync ? "info" : "muted"}>{p.shopifySync ? "Spuntato per Shopify" : "Non su Shopify"}</StatusBadge>
+        {p.shopifySyncedAt && !p.shopifyError && <StatusBadge tone="success">Caricato su Shopify il {formatDateTime(p.shopifySyncedAt)}</StatusBadge>}
+        {p.shopifyError && <StatusBadge tone="danger">Shopify: {p.shopifyError}</StatusBadge>}
         {p.supplier && <StatusBadge tone="neutral">Fornitore: {p.supplier.name}</StatusBadge>}
       </div>
 
@@ -90,8 +95,10 @@ export default async function ProductPage({ params }: PageProps<"/articoli/[id]"
       </div>
 
       <section className="mb-6 space-y-3">
-        <h2 className="text-lg font-semibold">Tabella incrociata</h2>
-        <CrossGridTable grid={grid} />
+        <h2 id="tabella" className="scroll-mt-24 text-lg font-semibold">
+          Tabella incrociata
+        </h2>
+        <GridEditor key={JSON.stringify(grid.cells)} productId={p.id} grid={grid} startEditing={editGrid} />
         <AddVariantsForm
           productId={p.id}
           colors={grid.colors}
@@ -106,8 +113,7 @@ export default async function ProductPage({ params }: PageProps<"/articoli/[id]"
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Colore</TableHead>
-                <TableHead>Taglia</TableHead>
+                <TableHead>Colore e taglia</TableHead>
                 <TableHead>Barcode</TableHead>
                 <TableHead className="text-right">Giacenza</TableHead>
                 <TableHead className="text-right">Venduti</TableHead>
@@ -117,8 +123,9 @@ export default async function ProductPage({ params }: PageProps<"/articoli/[id]"
             <TableBody>
               {variants.map((v) => (
                 <TableRow key={v.id}>
-                  <TableCell>{v.color}</TableCell>
-                  <TableCell className="font-medium">{v.size}</TableCell>
+                  <TableCell>
+                    <VariantNameEditor variantId={v.id} color={v.color} size={v.size} />
+                  </TableCell>
                   <TableCell>
                     <BarcodeEditor variantId={v.id} barcode={v.barcode} />
                   </TableCell>
@@ -134,7 +141,7 @@ export default async function ProductPage({ params }: PageProps<"/articoli/[id]"
             </TableBody>
           </Table>
         </div>
-        <p className="text-xs text-muted-foreground">Clicca sulla giacenza per una rettifica d&apos;inventario (il movimento viene registrato).</p>
+        <p className="text-xs text-muted-foreground">Clicca su colore/taglia, barcode o giacenza per modificarli (ogni cambio di quantità viene registrato nei movimenti).</p>
       </section>
 
       <div className="grid gap-6 xl:grid-cols-2">

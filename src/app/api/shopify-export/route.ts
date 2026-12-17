@@ -5,17 +5,9 @@ import { param, pickEnum, type SearchParams } from "@/lib/list-params";
 import { uuid } from "@/lib/validation/common";
 import { productWhere, type ProductFilters } from "@/modules/products/service";
 import { compareSizes } from "@/modules/products/sizes";
+import { descriptionToHtml, shopifyHandle } from "@/modules/shopify/format";
 
 export const dynamic = "force-dynamic";
-
-function slug(s: string) {
-  return s
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
-}
 
 /**
  * CSV nel formato di importazione prodotti di Shopify (Prodotti → Importa).
@@ -49,21 +41,21 @@ export async function GET(request: Request) {
   ];
   const rows: unknown[][] = [header];
   for (const p of products) {
-    const handle = `${slug(p.description)}-${slug(p.internalCode)}`;
+    const handle = shopifyHandle(p.description, p.internalCode);
     const variants = [...p.variants].sort((a, b) => a.color.localeCompare(b.color) || compareSizes(a.size, b.size));
     variants.forEach((v, i) => {
       const first = i === 0;
       rows.push([
         handle,
-        first ? p.description : "",
-        first ? (p.notes ?? "") : "",
+        first ? p.shopifyTitle?.trim() || p.description : "",
+        first ? descriptionToHtml(p.shopifyDescription) : "",
         first ? (p.brand ?? "12 District") : "",
         "",
         first ? (p.sector ?? "") : "",
         first ? [p.sector, p.season, p.brand].filter(Boolean).join(", ") : "",
         first ? (p.online ? "TRUE" : "FALSE") : "",
         first ? "Taglia" : "", v.size, first ? "Colore" : "", v.color,
-        `${p.internalCode}-${v.color}-${v.size}`.replace(/\s+/g, ""),
+        v.barcode,
         "shopify", Math.max(v.stock, 0), "deny", "manual",
         p.salePrice.toFixed(2), "TRUE", "TRUE", v.barcode, p.costPrice.toFixed(2),
         first ? (p.online ? "active" : "draft") : "",

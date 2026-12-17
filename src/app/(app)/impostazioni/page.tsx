@@ -1,11 +1,15 @@
 import type { Metadata } from "next";
+import { PrinterCheck, ScannerCheck } from "@/components/devices/device-check";
 import { PageHeader } from "@/components/layout/page-header";
+import { ShopifyTestButton } from "@/components/shopify/shopify-buttons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireSession } from "@/lib/auth/dal";
 import { prisma } from "@/lib/db/client";
+import { getEnv } from "@/lib/env";
 import { formatDateTime } from "@/lib/format";
+import { shopifyConfigured } from "@/modules/shopify/service";
 import { revokeOtherSessionsAction, revokeSessionAction } from "@/modules/auth/actions";
 import { ChangePasswordForm } from "./change-password-form";
 
@@ -38,6 +42,8 @@ function describeAgent(ua: string | null): string {
 
 export default async function SettingsPage() {
   const session = await requireSession();
+  const env = getEnv();
+  const shopify = shopifyConfigured();
   const [user, sessions] = await Promise.all([
     prisma.user.findUniqueOrThrow({
       where: { id: session.user.id },
@@ -53,8 +59,38 @@ export default async function SettingsPage() {
     <>
       <PageHeader
         title="Impostazioni"
-        description="Account, sicurezza e sessioni attive"
+        description="Pistola, stampante, Shopify, account e sessioni"
       />
+      <h2 className="mb-3 text-lg font-semibold">Dispositivi</h2>
+      <div className="mb-8 grid gap-6 xl:grid-cols-2">
+        <ScannerCheck />
+        <PrinterCheck store={env.STORE_NAME} />
+      </div>
+      <h2 className="mb-3 text-lg font-semibold">Shopify</h2>
+      <Card className="mb-8">
+        <CardHeader>
+          <CardTitle>{shopify ? "Collegamento a Shopify attivo" : "Shopify non ancora collegato"}</CardTitle>
+          <CardDescription>
+            {shopify
+              ? `Negozio: ${env.SHOPIFY_STORE_DOMAIN}. Il pulsante "Carica su Shopify" negli articoli crea o aggiorna i prodotti con taglie, colori, prezzi, barcode e quantità.`
+              : "Finché non è collegato puoi usare l'esportazione CSV dagli Articoli e importarla da Shopify → Prodotti → Importa."}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3 text-sm">
+          {shopify ? (
+            <ShopifyTestButton />
+          ) : (
+            <ol className="list-decimal space-y-1 pl-5 text-muted-foreground">
+              <li>Su Shopify crea un&apos;app dal Dev Dashboard (dev.shopify.com) con i permessi: prodotti, magazzino, sedi e pubblicazioni (lettura e scrittura), e installala sul negozio.</li>
+              <li>
+                Su Vercel → Settings → Environment Variables aggiungi <code>SHOPIFY_STORE_DOMAIN</code> (es. nomenegozio.myshopify.com), <code>SHOPIFY_CLIENT_ID</code> e <code>SHOPIFY_CLIENT_SECRET</code> dell&apos;app.
+              </li>
+              <li>Fai Redeploy: qui comparirà &quot;Collegamento a Shopify attivo&quot; con il pulsante di prova.</li>
+            </ol>
+          )}
+        </CardContent>
+      </Card>
+      <h2 className="mb-3 text-lg font-semibold">Account</h2>
       <div className="grid gap-6 xl:grid-cols-2">
         <Card>
           <CardHeader>

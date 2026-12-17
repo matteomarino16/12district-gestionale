@@ -12,6 +12,8 @@ export const productInputSchema = z.object({
   salePrice: money({ label: "Prezzo di vendita" }),
   online: checkbox,
   shopifySync: checkbox,
+  shopifyTitle: optionalText(255),
+  shopifyDescription: optionalText(5000),
   supplierId: optionalUuid,
   notes: optionalText(2000),
 });
@@ -46,3 +48,23 @@ export const variantDraftsSchema = z
     }
   })
   .pipe(z.array(variantDraftSchema).max(500));
+
+const colorName = z.string().trim().min(1, "Colore obbligatorio").max(60);
+const sizeName = z
+  .string()
+  .trim()
+  .min(1, "Taglia obbligatoria")
+  .max(20)
+  .transform((s) => s.toUpperCase());
+
+/** Modifica della tabella incrociata: rinomina colori/taglie e imposta le quantità. */
+export const gridEditSchema = z.object({
+  colors: z.array(z.object({ from: z.string().nullable(), to: colorName })).max(100),
+  sizes: z.array(z.object({ from: z.string().nullable(), to: sizeName })).max(100),
+  cells: z
+    .array(z.object({ color: colorName, size: sizeName, stock: z.number().int().min(0, "Quantità non valida").max(100_000) }))
+    .max(5000),
+});
+export type GridEdit = z.infer<typeof gridEditSchema>;
+
+export const variantRenameSchema = z.object({ color: colorName, size: sizeName });

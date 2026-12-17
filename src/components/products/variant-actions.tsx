@@ -6,7 +6,8 @@ import { CheckIcon, PencilIcon, Trash2Icon, XIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { deleteVariantAction, setStockAction, updateBarcodeAction } from "@/modules/products/actions";
+import { deleteVariantAction, renameVariantAction, setStockAction, updateBarcodeAction } from "@/modules/products/actions";
+import { updateDocumentLineQuantityAction } from "@/modules/purchases/actions";
 
 function useRun() {
   const router = useRouter();
@@ -56,8 +57,14 @@ export function StockEditor({ variantId, stock }: { variantId: string; stock: nu
   const { pending, run } = useRun();
   if (!editing)
     return (
-      <button type="button" onClick={() => setEditing(true)} className={`tabular-nums underline-offset-2 hover:underline ${stock < 0 ? "text-red-600" : ""}`} title="Rettifica giacenza">
+      <button
+        type="button"
+        onClick={() => setEditing(true)}
+        className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 tabular-nums hover:bg-muted ${stock < 0 ? "text-red-600" : ""}`}
+        title="Modifica quantità"
+      >
         {stock}
+        <PencilIcon className="size-3 opacity-40" />
       </button>
     );
   return (
@@ -87,5 +94,58 @@ export function DeleteVariantButton({ variantId }: { variantId: string }) {
     >
       <Trash2Icon />
     </Button>
+  );
+}
+
+/** Cambia colore e taglia di una variante (barcode e storico restano). */
+export function VariantNameEditor({ variantId, color, size }: { variantId: string; color: string; size: string }) {
+  const [editing, setEditing] = useState(false);
+  const [c, setC] = useState(color);
+  const [sz, setSz] = useState(size);
+  const { pending, run } = useRun();
+  if (!editing)
+    return (
+      <button type="button" onClick={() => setEditing(true)} className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-left hover:bg-muted" title="Modifica colore e taglia">
+        <span>{color}</span>
+        <span className="font-semibold">{size}</span>
+        <PencilIcon className="size-3 opacity-40" />
+      </button>
+    );
+  return (
+    <span className="inline-flex items-center gap-1">
+      <Input value={c} onChange={(e) => setC(e.target.value)} className="h-7 w-28" autoFocus aria-label="Colore" />
+      <Input value={sz} onChange={(e) => setSz(e.target.value.toUpperCase())} className="h-7 w-16 text-center" aria-label="Taglia" />
+      <Button size="icon-xs" disabled={pending} onClick={() => run(() => renameVariantAction(variantId, c, sz), () => setEditing(false))} aria-label="Salva">
+        <CheckIcon />
+      </Button>
+      <Button size="icon-xs" variant="ghost" onClick={() => setEditing(false)} aria-label="Annulla">
+        <XIcon />
+      </Button>
+    </span>
+  );
+}
+
+/** Corregge la quantità di una riga di carico (la giacenza segue). */
+export function LineQuantityEditor({ lineId, quantity }: { lineId: string; quantity: number }) {
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState(String(quantity));
+  const { pending, run } = useRun();
+  if (!editing)
+    return (
+      <button type="button" onClick={() => setEditing(true)} className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 tabular-nums hover:bg-muted" title="Modifica quantità caricata">
+        {quantity}
+        <PencilIcon className="size-3 opacity-40" />
+      </button>
+    );
+  return (
+    <span className="inline-flex items-center gap-1">
+      <Input value={value} onChange={(e) => setValue(e.target.value)} type="number" min={1} className="h-7 w-16 text-center" autoFocus aria-label="Quantità caricata" />
+      <Button size="icon-xs" disabled={pending} onClick={() => run(() => updateDocumentLineQuantityAction(lineId, Number(value)), () => setEditing(false))} aria-label="Salva">
+        <CheckIcon />
+      </Button>
+      <Button size="icon-xs" variant="ghost" onClick={() => setEditing(false)} aria-label="Annulla">
+        <XIcon />
+      </Button>
+    </span>
   );
 }

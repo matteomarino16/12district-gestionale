@@ -7,8 +7,8 @@ import { DomainError, domainErrorState, zodFieldErrors, type FormState } from "@
 import { requireUser } from "@/lib/auth/dal";
 import { prisma } from "@/lib/db/client";
 import { formDataToObject, optionalUuid, uuid } from "@/lib/validation/common";
-import { productInputSchema, variantDraftsSchema } from "./schema";
-import { addVariants, createProduct, deleteVariant, setProductFlag, setVariantStock, updateProduct, updateVariantBarcode } from "./service";
+import { gridEditSchema, productInputSchema, variantDraftsSchema, variantRenameSchema } from "./schema";
+import { addVariants, createProduct, deleteVariant, renameVariant, saveVariantGrid, setProductFlag, setVariantStock, updateProduct, updateVariantBarcode } from "./service";
 
 export async function createProductAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const user = await requireUser();
@@ -100,4 +100,30 @@ export async function setProductFlagAction(ids: string[], flag: "online" | "shop
   if (valid.length === 0) return { ok: false, error: "Nessun articolo selezionato." };
   const labels = { online: value ? "Segnati online" : "Tolti dal sito", shopifySync: value ? "Spuntati per Shopify" : "Tolti da Shopify", archived: value ? "Archiviati" : "Ripristinati" };
   return run(() => setProductFlag(prisma, user.id, valid, flag, Boolean(value)), `${labels[flag]}: ${valid.length}`);
+}
+
+export async function renameVariantAction(variantId: string, color: string, size: string): Promise<SimpleActionResult> {
+  const user = await requireUser();
+  const id = uuid.safeParse(variantId);
+  const parsed = variantRenameSchema.safeParse({ color, size });
+  if (!id.success) return { ok: false, error: "Variante non valida." };
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Dati non validi." };
+  return run(() => renameVariant(prisma, user.id, id.data, parsed.data.color, parsed.data.size), "Variante aggiornata");
+}
+
+export async function saveVariantGridAction(productId: string, edit: unknown): Promise<SimpleActionResult> {
+  const user = await requireUser();
+  const id = uuid.safeParse(productId);
+  const parsed = gridEditSchema.safeParse(edit);
+  if (!id.success) return { ok: false, error: "Articolo non valido." };
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Dati non validi." };
+  try {
+    const { changed, created } = await saveVariantGrid(prisma, user.id, id.data, parsed.data);
+    revalidatePath("/", "layout");
+    if (changed + created === 0) return { ok: true, message: "Nessuna modifica" };
+    return { ok: true, message: [changed > 0 && (changed === 1 ? "1 modifica salvata" : `${changed} modifiche salvate`), created > 0 && (created === 1 ? "1 variante nuova" : `${created} varianti nuove`)].filter(Boolean).join(", ") };
+  } catch (err) {
+    if (err instanceof DomainError) return { ok: false, error: err.message };
+    throw err;
+  }
 }

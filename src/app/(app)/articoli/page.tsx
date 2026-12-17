@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { DownloadIcon, PlusIcon, ShirtIcon } from "lucide-react";
 import { EmptyState } from "@/components/common/empty-state";
+import { ShopifySyncButton } from "@/components/shopify/shopify-buttons";
 import { PageHeader } from "@/components/layout/page-header";
 import { ProductsTable } from "@/components/products/products-table";
 import { ListToolbar } from "@/components/tables/list-toolbar";
@@ -38,6 +39,7 @@ export default async function ProductsPage({ searchParams }: PageProps<"/articol
 
   const actions = (
     <>
+      <ShopifySyncButton ids={[]} label="Carica gli spuntati su Shopify" />
       <a href={`/api/shopify-export${exportQuery}`} className={buttonVariants({ variant: "outline" })}>
         <DownloadIcon /> CSV Shopify
       </a>

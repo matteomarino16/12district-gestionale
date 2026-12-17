@@ -30,10 +30,10 @@ model User {
   updatedAt    DateTime  @updatedAt @db.Timestamptz(3)
   lastLoginAt  DateTime? @db.Timestamptz(3)
 
-  sessions    Session[]
-  preference  UserPreference?
-  auditLogs   AuditLog[]
-  sales       Sale[]
+  sessions   Session[]
+  preference UserPreference?
+  auditLogs  AuditLog[]
+  sales      Sale[]
 }
 
 /// Sessione server-side. L'id è lo SHA-256 del token presente nel cookie:
@@ -68,9 +68,9 @@ model LoginAttempt {
 }
 
 model UserPreference {
-  userId                 String  @id @db.Uuid
-  timezone               String  @default("Europe/Rome")
-  theme                  Theme   @default(SYSTEM)
+  userId   String @id @db.Uuid
+  timezone String @default("Europe/Rome")
+  theme    Theme  @default(SYSTEM)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
@@ -119,30 +119,39 @@ model Supplier {
 
 /// Articolo (modello). Le combinazioni colore/taglia sono in ProductVariant.
 model Product {
-  id           String   @id @default(uuid(7)) @db.Uuid
+  id                 String    @id @default(uuid(7)) @db.Uuid
   /// Codice interno del negozio (stampato sull'etichetta).
-  internalCode String   @unique
+  internalCode       String    @unique
   /// Codice articolo del fornitore/brand.
-  articleCode  String?
-  description  String
-  brand        String?
+  articleCode        String?
+  description        String
+  brand              String?
   /// Settore: Ragazzo, Junior, Pantalone, …
-  sector       String?
+  sector             String?
   /// Stagione: es. PE26, AI26.
-  season       String?
+  season             String?
   /// Quanto paga 12 District il capo (costo d'acquisto).
-  costPrice    Decimal  @default(0) @db.Decimal(12, 2)
+  costPrice          Decimal   @default(0) @db.Decimal(12, 2)
   /// Prezzo di vendita al pubblico.
-  salePrice    Decimal  @db.Decimal(12, 2)
+  salePrice          Decimal   @db.Decimal(12, 2)
   /// Pubblicato sul sito.
-  online       Boolean  @default(false)
+  online             Boolean   @default(false)
   /// Spuntato per il caricamento su Shopify.
-  shopifySync  Boolean  @default(false)
-  supplierId   String?  @db.Uuid
-  notes        String?
-  archived     Boolean  @default(false)
-  createdAt    DateTime @default(now()) @db.Timestamptz(3)
-  updatedAt    DateTime @updatedAt @db.Timestamptz(3)
+  shopifySync        Boolean   @default(false)
+  /// Titolo sul sito Shopify (se vuoto si usa la descrizione).
+  shopifyTitle       String?
+  /// Descrizione per il sito Shopify (testo; gli a capo diventano paragrafi).
+  shopifyDescription String?
+  /// ID del prodotto su Shopify dopo il primo caricamento (gid://shopify/Product/…).
+  shopifyProductId   String?
+  shopifySyncedAt    DateTime? @db.Timestamptz(3)
+  /// Ultimo errore di caricamento su Shopify (vuoto se andato a buon fine).
+  shopifyError       String?
+  supplierId         String?   @db.Uuid
+  notes              String?
+  archived           Boolean   @default(false)
+  createdAt          DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime  @updatedAt @db.Timestamptz(3)
 
   supplier Supplier?        @relation(fields: [supplierId], references: [id], onDelete: SetNull)
   variants ProductVariant[]

@@ -7,7 +7,7 @@ import type { Db, DbTx } from "@/lib/db/client";
 import { nextCounter } from "@/lib/db/counter";
 import { isUniqueViolation } from "@/lib/db/errors";
 import { paged, type ListParams } from "@/lib/list-params";
-import type { ProductInput, VariantDraft } from "./schema";
+import type { GridEdit, ProductInput, VariantDraft } from "./schema";
 import { compareSizes, sortSizes } from "./sizes";
 
 // ───────────────────────────── Codici ─────────────────────────────
@@ -40,6 +40,8 @@ function productData(input: ProductInput) {
     salePrice: input.salePrice,
     online: input.online,
     shopifySync: input.shopifySync,
+    shopifyTitle: input.shopifyTitle,
+    shopifyDescription: input.shopifyDescription,
     supplierId: input.supplierId,
     notes: input.notes,
   };
@@ -169,6 +171,97 @@ export async function setVariantStock(db: Db, userId: string, variantId: string,
     await tx.stockMovement.create({ data: { variantId, type: "ADJUST", quantity: delta, note: note ?? "Rettifica inventario" } });
     await audit(tx, { userId, action: "variant.stock", entityType: "ProductVariant", entityId: variantId, summary: `${delta > 0 ? "+" : ""}${delta}` });
   });
+}
+
+const variantKey = (color: string, size: string) => `${color.toLocaleLowerCase("it")}|${size.toUpperCase()}`;
+
+/** Rinomina colore e/o taglia di una singola variante. */
+export async function renameVariant(db: Db, userId: string, variantId: string, color: string, size: string): Promise<void> {
+  try {
+    await db.$transaction(async (tx) => {
+      const v = await tx.productVariant.findUnique({ where: { id: variantId }, select: { productId: true, color: true, size: true } });
+      if (!v) throw new DomainError("Variante non trovata.");
+      if (v.color === color && v.size === size) return;
+      const clash = await tx.productVariant.findFirst({
+        where: { productId: v.productId, id: { not: variantId }, color: { equals: color, mode: "insensitive" }, size },
+        select: { id: true },
+      });
+      if (clash) throw new DomainError(`Esiste già la variante ${color} ${size}.`);
+      await tx.productVariant.update({ where: { id: variantId }, data: { color, size } });
+      await audit(tx, { userId, action: "variant.rename", entityType: "ProductVariant", entityId: variantId, summary: `${v.color} ${v.size} → ${color} ${size}` });
+    });
+  } catch (err) {
+    uniqueError(err);
+  }
+}
+
+/**
+ * Salva la tabella incrociata modificata: rinomina colori e taglie, imposta le quantità
+ * (registrando una rettifica per ogni differenza) e crea le varianti nuove.
+ */
+export async function saveVariantGrid(db: Db, userId: string, productId: string, edit: GridEdit): Promise<{ changed: number; created: number }> {
+  const colorMap = new Map(edit.colors.filter((c) => c.from !== null).map((c) => [c.from!, c.to]));
+  const sizeMap = new Map(edit.sizes.filter((c) => c.from !== null).map((c) => [c.from!, c.to]));
+  for (const list of [edit.colors.map((c) => c.to.toLocaleLowerCase("it")), edit.sizes.map((c) => c.to)]) {
+    const dup = list.find((x, i) => list.indexOf(x) !== i);
+    if (dup) throw new DomainError(`"${dup}" compare due volte nella tabella.`);
+  }
+  try {
+    return await db.$transaction(async (tx) => {
+      const exists = await tx.product.findUnique({ where: { id: productId }, select: { id: true } });
+      if (!exists) throw new DomainError("Articolo non trovato.");
+      const variants = await tx.$queryRaw<{ id: string; color: string; size: string; stock: number }[]>`
+        SELECT "id", "color", "size", "stock" FROM "ProductVariant" WHERE "productId" = ${productId}::uuid FOR UPDATE`;
+
+      // 1. Rinomina: nomi provvisori e poi definitivi, così anche gli scambi (S↔M) funzionano.
+      const renamed = variants
+        .map((v) => ({ ...v, newColor: colorMap.get(v.color) ?? v.color, newSize: sizeMap.get(v.size) ?? v.size }))
+        .filter((v) => v.newColor !== v.color || v.newSize !== v.size);
+      const finalKeys = new Map<string, string>();
+      for (const v of variants) {
+        const r = renamed.find((x) => x.id === v.id);
+        const key = variantKey(r?.newColor ?? v.color, r?.newSize ?? v.size);
+        if (finalKeys.has(key)) throw new DomainError(`Dopo la modifica ci sarebbero due varianti ${r?.newColor ?? v.color} ${r?.newSize ?? v.size}.`);
+        finalKeys.set(key, v.id);
+      }
+      for (const v of renamed) await tx.productVariant.update({ where: { id: v.id }, data: { color: `~tmp~${v.id}`, size: "~" } });
+      for (const v of renamed) await tx.productVariant.update({ where: { id: v.id }, data: { color: v.newColor, size: v.newSize } });
+
+      // 2. Quantità.
+      const byKey = new Map(variants.map((v) => {
+        const r = renamed.find((x) => x.id === v.id);
+        return [variantKey(r?.newColor ?? v.color, r?.newSize ?? v.size), v] as const;
+      }));
+      let changed = renamed.length;
+      let created = 0;
+      const seen = new Set<string>();
+      for (const c of edit.cells) {
+        const key = variantKey(c.color, c.size);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const v = byKey.get(key);
+        if (v) {
+          const delta = c.stock - v.stock;
+          if (delta === 0) continue;
+          await tx.productVariant.update({ where: { id: v.id }, data: { stock: c.stock } });
+          await tx.stockMovement.create({ data: { variantId: v.id, type: "ADJUST", quantity: delta, note: "Modifica quantità" } });
+          changed++;
+        } else if (c.stock > 0) {
+          const nv = await tx.productVariant.create({
+            data: { productId, color: c.color, size: c.size, stock: c.stock, barcode: await nextInternalBarcode(tx) },
+          });
+          await tx.stockMovement.create({ data: { variantId: nv.id, type: "ADJUST", quantity: c.stock, note: "Giacenza iniziale" } });
+          created++;
+        }
+      }
+      if (changed + created > 0) {
+        await audit(tx, { userId, action: "product.grid", entityType: "Product", entityId: productId, summary: `${changed} modifiche, ${created} nuove varianti` });
+      }
+      return { changed, created };
+    });
+  } catch (err) {
+    uniqueError(err);
+  }
 }
 
 export async function deleteVariant(db: Db, userId: string, variantId: string): Promise<void> {

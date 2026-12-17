@@ -25,6 +25,8 @@ export type ProductFormValues = {
   salePrice: string;
   online: boolean;
   shopifySync: boolean;
+  shopifyTitle: string | null;
+  shopifyDescription: string | null;
   supplierId: string | null;
   notes: string | null;
 };
@@ -130,7 +132,7 @@ export function ProductForm({
         )}
       </FormSection>
 
-      <FormSection title="Online">
+      <FormSection title="Online e Shopify" description="Titolo e descrizione che compaiono sul sito. Se il titolo è vuoto si usa la descrizione dell'articolo.">
         <div className="flex items-center gap-2">
           <input type="checkbox" id="online" name="online" defaultChecked={product?.online ?? false} className="size-4 accent-black dark:accent-white" />
           <Label htmlFor="online">Pubblicato sul sito</Label>
@@ -139,6 +141,12 @@ export function ProductForm({
           <input type="checkbox" id="shopifySync" name="shopifySync" defaultChecked={product?.shopifySync ?? false} className="size-4 accent-black dark:accent-white" />
           <Label htmlFor="shopifySync">Da caricare su Shopify</Label>
         </div>
+        <FormField id="shopifyTitle" label="Titolo su Shopify" errors={err("shopifyTitle")} className="sm:col-span-2">
+          <Input id="shopifyTitle" name="shopifyTitle" defaultValue={product?.shopifyTitle ?? ""} placeholder="es. Felpa con cappuccio logo 12 District" />
+        </FormField>
+        <FormField id="shopifyDescription" label="Descrizione per Shopify" hint="Testo per la pagina del prodotto: materiali, vestibilità, lavaggio… Una riga vuota crea un nuovo paragrafo." errors={err("shopifyDescription")} className="sm:col-span-2">
+          <Textarea id="shopifyDescription" name="shopifyDescription" rows={5} defaultValue={product?.shopifyDescription ?? ""} />
+        </FormField>
       </FormSection>
 
       {!product && (

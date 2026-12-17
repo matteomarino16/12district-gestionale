@@ -5,6 +5,7 @@ import { PencilIcon, PlusIcon, TagIcon, Trash2Icon } from "lucide-react";
 import { ConfirmAction } from "@/components/common/confirm-action";
 import { StatusBadge } from "@/components/common/status-badge";
 import { PageHeader } from "@/components/layout/page-header";
+import { LineQuantityEditor, VariantNameEditor } from "@/components/products/variant-actions";
 import { LoadScanner } from "@/components/purchases/load-scanner";
 import { buttonVariants } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -73,8 +74,7 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
               <TableRow>
                 <TableHead>Codice</TableHead>
                 <TableHead>Descrizione</TableHead>
-                <TableHead>Colore</TableHead>
-                <TableHead>Taglia</TableHead>
+                <TableHead>Colore e taglia</TableHead>
                 <TableHead className="hidden md:table-cell">Barcode</TableHead>
                 <TableHead className="text-right">Q.tà</TableHead>
                 <TableHead className="text-right">Costo</TableHead>
@@ -91,10 +91,13 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
                     </Link>
                   </TableCell>
                   <TableCell>{l.variant.product.description}</TableCell>
-                  <TableCell>{l.variant.color}</TableCell>
-                  <TableCell>{l.variant.size}</TableCell>
+                  <TableCell>
+                    <VariantNameEditor variantId={l.variant.id} color={l.variant.color} size={l.variant.size} />
+                  </TableCell>
                   <TableCell className="hidden font-mono text-xs md:table-cell">{l.variant.barcode}</TableCell>
-                  <TableCell className="text-right tabular-nums">{l.quantity}</TableCell>
+                  <TableCell className="text-right">
+                    <LineQuantityEditor lineId={l.id} quantity={l.quantity} />
+                  </TableCell>
                   <TableCell className="text-right tabular-nums">{formatMoney(l.unitCost)}</TableCell>
                   <TableCell className="text-right tabular-nums">{formatMoney((Number(l.unitCost) * l.quantity).toFixed(2))}</TableCell>
                   <TableCell>
