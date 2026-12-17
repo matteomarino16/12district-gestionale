@@ -15,6 +15,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requireUser } from "@/lib/auth/dal";
 import { prisma } from "@/lib/db/client";
+import { MOVEMENT_LABELS } from "@/modules/products/movements";
 import { formatCivilDate, formatDateTime, formatMoney } from "@/lib/format";
 import { uuid } from "@/lib/validation/common";
 import { listProductImages } from "@/modules/products/images";
@@ -24,7 +25,6 @@ import { KIND_LABELS } from "@/modules/sales/service";
 
 export const metadata: Metadata = { title: "Articolo" };
 
-const MOVEMENT_LABELS = { LOAD: "Carico", SALE: "Vendita", RETURN: "Rientro", ADJUST: "Rettifica", VOID: "Annullo" } as const;
 
 export default async function ProductPage({ params, searchParams }: PageProps<"/articoli/[id]">) {
   await requireUser();
@@ -204,6 +204,8 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
                         </Link>
                       )}
                       {m.note && <span className="text-muted-foreground"> · {m.note}</span>}
+                      {m.shopifyStatus === "SENT" && <span className="text-muted-foreground"> · ✓ Shopify</span>}
+                      {m.shopifyStatus === "FAILED" && <span className="text-red-600"> · non inviato a Shopify</span>}
                     </span>
                     <span className={`font-medium tabular-nums ${m.quantity < 0 ? "text-red-600" : "text-emerald-700 dark:text-emerald-400"}`}>
                       {m.quantity > 0 ? "+" : ""}

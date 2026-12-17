@@ -74,7 +74,7 @@ export default async function SettingsPage() {
           <CardTitle>{shopify ? "Collegamento a Shopify attivo" : "Shopify non ancora collegato"}</CardTitle>
           <CardDescription>
             {shopify
-              ? `Negozio: ${env.SHOPIFY_STORE_DOMAIN}. Il pulsante "Carica su Shopify" negli articoli crea o aggiorna i prodotti con taglie, colori, prezzi, barcode e quantità.`
+              ? `Negozio: ${env.SHOPIFY_STORE_DOMAIN}. Cassa, carichi e rettifiche aggiornano da soli le quantità sul sito; gli ordini online scaricano il magazzino. Tutto si gestisce dalla pagina Shopify.`
               : "Finché non è collegato puoi usare l'esportazione CSV dagli Articoli e importarla da Shopify → Prodotti → Importa."}
           </CardDescription>
         </CardHeader>
@@ -83,7 +83,7 @@ export default async function SettingsPage() {
             <ShopifyTestButton />
           ) : (
             <ol className="list-decimal space-y-1 pl-5 text-muted-foreground">
-              <li>Su Shopify crea un&apos;app dal Dev Dashboard (dev.shopify.com) con i permessi: prodotti, magazzino, sedi e pubblicazioni (lettura e scrittura), e installala sul negozio.</li>
+              <li>Su Shopify crea un&apos;app dal Dev Dashboard (dev.shopify.com) con i permessi: prodotti, file, magazzino, sedi e pubblicazioni (lettura e scrittura), ordini e clienti (lettura), e installala sul negozio.</li>
               <li>
                 Su Vercel → Settings → Environment Variables aggiungi <code>SHOPIFY_STORE_DOMAIN</code> (es. nomenegozio.myshopify.com), <code>SHOPIFY_CLIENT_ID</code> e <code>SHOPIFY_CLIENT_SECRET</code> dell&apos;app.
               </li>

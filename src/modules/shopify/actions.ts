@@ -2,10 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import type { SimpleActionResult } from "@/components/common/confirm-action";
+import { DomainError } from "@/lib/action-result";
 import { requireUser } from "@/lib/auth/dal";
 import { prisma } from "@/lib/db/client";
 import { uuid } from "@/lib/validation/common";
+import { importShopifyOrders } from "./orders";
 import { syncProductToShopify, testShopifyConnection } from "./service";
+import { pushPendingStock } from "./stock";
+import { MAX_PRODUCTS_PER_RUN, updateEverything } from "./update-all";
 
 const MAX_PER_CLICK = 40;
 
@@ -46,4 +50,53 @@ export async function testShopifyAction(): Promise<SimpleActionResult> {
   await requireUser();
   const res = await testShopifyConnection();
   return res.ok ? { ok: true, message: `Collegato a "${res.shop}" · magazzino: ${res.location}` } : { ok: false, error: res.error };
+}
+
+function errorText(err: unknown): string {
+  if (err instanceof DomainError) return err.message;
+  console.error("Shopify", err);
+  return "Errore imprevisto: riprova tra poco.";
+}
+
+/** "Aggiorna tutto": ordini online, articoli sul sito e quantità. `offset` per i lotti successivi. */
+export async function updateAllShopifyAction(offset = 0): Promise<SimpleActionResult & { nextOffset?: number }> {
+  const user = await requireUser();
+  try {
+    const r = await updateEverything(prisma, user.id, Math.max(0, Math.floor(Number(offset) || 0)));
+    revalidatePath("/", "layout");
+    const parts = [
+      `${r.products === 1 ? "1 articolo aggiornato" : `${r.products} articoli aggiornati`} sul sito`,
+      `${r.variantsAligned} quantità allineate`,
+      r.ordersImported ? `${r.ordersImported} ordini online letti (${r.piecesFromOrders} pz scaricati)` : "nessun ordine online nuovo",
+    ];
+    if (r.productErrors.length) parts.push(`${r.productErrors.length} articoli con errore (${r.productErrors[0]})`);
+    if (r.warnings.length) parts.push(r.warnings[0]);
+    if (r.productsLeft > 0) parts.push(`ne restano ${r.productsLeft}: continuo…`);
+    if (r.products === 0 && r.productErrors.length) return { ok: false, error: parts.join(" · ") };
+    return { ok: true, message: parts.join(" · "), nextOffset: r.productsLeft > 0 ? offset + MAX_PRODUCTS_PER_RUN : undefined };
+  } catch (err) {
+    return { ok: false, error: errorText(err) };
+  }
+}
+
+/** Legge subito gli ordini online nuovi e scarica il magazzino. */
+export async function importOrdersAction(): Promise<SimpleActionResult> {
+  await requireUser();
+  try {
+    const r = await importShopifyOrders(prisma);
+    revalidatePath("/", "layout");
+    return { ok: true, message: r.orders ? `${r.orders} ordini letti · ${r.moved} pz scaricati dal magazzino` : "Nessun ordine nuovo" };
+  } catch (err) {
+    return { ok: false, error: errorText(err) };
+  }
+}
+
+/** Riprova a inviare le variazioni di magazzino non riuscite. */
+export async function retryStockPushAction(): Promise<SimpleActionResult> {
+  await requireUser();
+  const r = await pushPendingStock(prisma, { includeExhausted: true });
+  revalidatePath("/shopify");
+  if (r.sent === 0 && r.failed === 0) return { ok: true, message: r.lastError ? r.lastError : "Niente da inviare: è tutto allineato" };
+  if (r.failed) return { ok: false, error: `${r.sent} inviati, ${r.failed} ancora in errore: ${r.lastError ?? ""}` };
+  return { ok: true, message: `${r.sent} variazioni inviate a Shopify` };
 }

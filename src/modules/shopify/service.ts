@@ -6,24 +6,15 @@ import { getEnv } from "@/lib/env";
 import { shopifyConfig, shopifyGraphql, type ShopifyConfig } from "@/lib/shopify/client";
 import { compareSizes } from "@/modules/products/sizes";
 import { descriptionToHtml, shopifyHandle } from "./format";
+import { locationId } from "./location";
+import { setAbsoluteStock } from "./stock";
 
 const OPT_SIZE = "Taglia";
 const OPT_COLOR = "Colore";
 
 type ExistingVariant = { id: string; sku: string | null; selectedOptions: { name: string; value: string }[] };
 
-let cachedLocation: string | null = null;
 let cachedPublication: string | null | undefined;
-
-async function locationId(cfg: ShopifyConfig): Promise<string> {
-  if (cfg.locationId) return cfg.locationId.startsWith("gid://") ? cfg.locationId : `gid://shopify/Location/${cfg.locationId}`;
-  if (cachedLocation) return cachedLocation;
-  const data = await shopifyGraphql<{ locations: { nodes: { id: string }[] } }>(cfg, `{ locations(first: 1, query: "active:true") { nodes { id } } }`);
-  const id = data.locations.nodes[0]?.id;
-  if (!id) throw new DomainError("Su Shopify non c'è nessuna sede di magazzino attiva.");
-  cachedLocation = id;
-  return id;
-}
 
 /** Canale "Negozio online": serve per rendere visibile il prodotto sul sito. Null se non accessibile. */
 async function onlineStorePublication(cfg: ShopifyConfig): Promise<string | null> {
@@ -50,7 +41,7 @@ async function existingVariants(cfg: ShopifyConfig, productId: string): Promise<
 const PRODUCT_SET = `
 mutation SyncProduct($input: ProductSetInput!, $identifier: ProductSetIdentifiers) {
   productSet(input: $input, identifier: $identifier, synchronous: true) {
-    product { id handle media(first: 50) { nodes { id } } }
+    product { id handle media(first: 50) { nodes { id } } variants(first: 250) { nodes { id sku inventoryItem { id } } } }
     userErrors { field message }
   }
 }`;
@@ -65,6 +56,8 @@ export function shopifyConfigured(): boolean {
 }
 
 export type SyncResult = { ok: true; handle: string; warning?: string } | { ok: false; error: string };
+
+type ShopVariant = { id: string; sku: string | null; inventoryItem: { id: string } | null };
 
 /** Carica (o aggiorna) un articolo su Shopify con taglie, colori, prezzi, barcode e quantità. */
 export async function syncProductToShopify(db: Db, userId: string, productId: string): Promise<SyncResult> {
@@ -92,6 +85,7 @@ export async function syncProductToShopify(db: Db, userId: string, productId: st
     }
     const legacySku = (v: { color: string; size: string }) => `${p.internalCode}-${v.color}-${v.size}`.replace(/\s+/g, "");
     const match = (v: (typeof variants)[number]) =>
+      existing.find((e) => e.id === v.shopifyVariantId) ??
       existing.find((e) => e.sku === v.barcode) ??
       existing.find((e) => e.sku === legacySku(v)) ??
       existing.find((e) => {
@@ -123,7 +117,10 @@ export async function syncProductToShopify(db: Db, userId: string, productId: st
           barcodes: [{ value: v.barcode }],
           inventoryPolicy: "DENY",
           inventoryItem: { cost: p.costPrice.toFixed(2), tracked: true },
-          inventoryQuantities: [{ locationId: location, name: "available", quantity: Math.max(v.stock, 0) }],
+          // Le quantità si scrivono solo per le varianti nuove: per quelle già su Shopify viaggiano
+          // come variazioni (vendite, carichi…) o con "Aggiorna tutto", così non si sovrascrivono
+          // gli ordini online arrivati nel frattempo.
+          ...(prev ? {} : { inventoryQuantities: [{ locationId: location, name: "available", quantity: Math.max(v.stock, 0) }] }),
         };
       }),
     };
@@ -144,7 +141,7 @@ export async function syncProductToShopify(db: Db, userId: string, productId: st
       );
     }
 
-    const data = await shopifyGraphql<{ productSet: { product: { id: string; handle: string; media: { nodes: { id: string }[] } } | null; userErrors: { field: string[] | null; message: string }[] } }>(
+    const data = await shopifyGraphql<{ productSet: { product: { id: string; handle: string; media: { nodes: { id: string }[] }; variants?: { nodes: ShopVariant[] } } | null; userErrors: { field: string[] | null; message: string }[] } }>(
       cfg,
       PRODUCT_SET,
       { input, identifier: shopId ? { id: shopId } : { handle: input.handle } },
@@ -160,8 +157,26 @@ export async function syncProductToShopify(db: Db, userId: string, productId: st
       await db.$transaction(images.map((img, i) => db.productImage.update({ where: { id: img.id }, data: { shopifyMediaId: product.media.nodes[i].id } })));
     }
 
+    // Collegamento varianti gestionale ↔ Shopify (per inviare poi vendite e carichi come variazioni).
+    const newlyLinked: string[] = [];
+    for (const sv of product.variants?.nodes ?? []) {
+      const own = variants.find((v) => v.barcode === sv.sku);
+      if (!own || !sv.inventoryItem) continue;
+      if (own.shopifyInventoryItemId !== sv.inventoryItem.id || own.shopifyVariantId !== sv.id) {
+        await db.productVariant.update({ where: { id: own.id }, data: { shopifyVariantId: sv.id, shopifyInventoryItemId: sv.inventoryItem.id } });
+      }
+      if (!own.shopifyLinkedAt || own.shopifyInventoryItemId !== sv.inventoryItem.id) newlyLinked.push(own.id);
+    }
     let warning: string | undefined;
-    if (skippedPhotos > 0) warning = `${skippedPhotos} foto salvate solo su questo computer non sono state inviate (serve il gestionale online).`;
+    // Varianti appena collegate: si allinea la quantità alla giacenza del gestionale.
+    if (newlyLinked.length) {
+      try {
+        await setAbsoluteStock(db, newlyLinked);
+      } catch (err) {
+        warning = `Caricato, ma le quantità non sono state allineate (${err instanceof DomainError ? err.message : "errore"}): premi "Aggiorna tutto" nella pagina Shopify.`;
+      }
+    }
+    if (skippedPhotos > 0) warning ??= `${skippedPhotos} foto salvate solo su questo computer non sono state inviate (serve il gestionale online).`;
     if (p.online) {
       const pub = await onlineStorePublication(cfg);
       if (!pub) warning = "Caricato, ma non ho potuto pubblicarlo sul Negozio online (manca il permesso pubblicazioni): pubblicalo da Shopify.";

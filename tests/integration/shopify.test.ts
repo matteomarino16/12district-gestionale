@@ -69,7 +69,7 @@ describe("caricamento su Shopify", () => {
     const m = await db.productVariant.findFirstOrThrow({ where: { productId: p.id, size: "M" } });
     mockShopify((c) => {
       if (c.query.includes("locations")) return { locations: { nodes: [{ id: "gid://shopify/Location/1" }] } };
-      if (c.query.includes("variants(first")) return { product: { variants: { nodes: [{ id: "gid://shopify/ProductVariant/7", sku: m.barcode, selectedOptions: [] }] } } };
+      if (c.query.includes("query($id")) return { product: { variants: { nodes: [{ id: "gid://shopify/ProductVariant/7", sku: m.barcode, selectedOptions: [] }] } } };
       if (c.query.includes("productSet")) return { productSet: { product: { id: "gid://shopify/Product/99", handle: "x" }, userErrors: [] } };
       throw new Error("query inattesa");
     });
@@ -93,7 +93,7 @@ describe("caricamento su Shopify", () => {
     const media = { nodes: [{ id: "gid://shopify/MediaImage/1" }, { id: "gid://shopify/MediaImage/2" }] };
     mockShopify((c) => {
       if (c.query.includes("locations")) return { locations: { nodes: [{ id: "gid://shopify/Location/1" }] } };
-      if (c.query.includes("variants(first")) return { product: { variants: { nodes: [] } } };
+      if (c.query.includes("query($id")) return { product: { variants: { nodes: [] } } };
       if (c.query.includes("productSet")) return { productSet: { product: { id: "gid://shopify/Product/99", handle: "x", media }, userErrors: [] } };
       throw new Error("query inattesa");
     });

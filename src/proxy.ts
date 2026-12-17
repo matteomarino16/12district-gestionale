@@ -3,7 +3,8 @@ import { NextResponse, type NextRequest } from "next/server";
 const SESSION_COOKIES = ["__Host-gst_session", "gst_session"];
 // /api/cron è protetto dal proprio segreto (Authorization: Bearer CRON_SECRET), non dal cookie.
 // /disiscriviti è il link nelle mail della newsletter: lo aprono i clienti, senza accesso.
-const PUBLIC_PATHS = ["/login", "/offline", "/api/cron", "/disiscriviti", "/api/disiscriviti"];
+// /api/shopify/webhook riceve gli avvisi degli ordini da Shopify, verificati con la firma dell'app.
+const PUBLIC_PATHS = ["/login", "/offline", "/api/cron", "/disiscriviti", "/api/disiscriviti", "/api/shopify/webhook"];
 
 /**
  * Controllo ottimistico: senza cookie di sessione si viene rimandati al login.

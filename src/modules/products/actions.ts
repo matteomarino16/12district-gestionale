@@ -6,6 +6,7 @@ import type { SimpleActionResult } from "@/components/common/confirm-action";
 import { DomainError, domainErrorState, zodFieldErrors, type FormState } from "@/lib/action-result";
 import { requireUser } from "@/lib/auth/dal";
 import { prisma } from "@/lib/db/client";
+import { queueShopifyPush } from "@/modules/shopify/schedule";
 import { formDataToObject, optionalUuid, uuid } from "@/lib/validation/common";
 import { gridEditSchema, productInputSchema, variantDraftsSchema, variantRenameSchema } from "./schema";
 import { addVariants, createProduct, deleteVariant, renameVariant, saveVariantGrid, setProductFlag, setVariantStock, updateProduct, updateVariantBarcode } from "./service";
@@ -54,6 +55,7 @@ export async function addVariantsAction(_prev: FormState, formData: FormData): P
   if (!variants.success) return { error: variants.error.issues[0]?.message ?? "Varianti non valide" };
   try {
     const n = await addVariants(prisma, user.id, id.data, variants.data, doc.data);
+    queueShopifyPush();
     revalidatePath("/", "layout");
     return { success: n > 0 ? `${n} nuove varianti create` : "Quantità caricate" };
   } catch (err) {
@@ -68,6 +70,8 @@ async function run(fn: () => Promise<unknown>, message: string): Promise<SimpleA
     if (err instanceof DomainError) return { ok: false, error: err.message };
     throw err;
   }
+  // Le giacenze possono essere cambiate: si inviano le variazioni a Shopify.
+  queueShopifyPush();
   revalidatePath("/", "layout");
   return { ok: true, message };
 }
@@ -119,6 +123,7 @@ export async function saveVariantGridAction(productId: string, edit: unknown): P
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Dati non validi." };
   try {
     const { changed, created } = await saveVariantGrid(prisma, user.id, id.data, parsed.data);
+    queueShopifyPush();
     revalidatePath("/", "layout");
     if (changed + created === 0) return { ok: true, message: "Nessuna modifica" };
     return { ok: true, message: [changed > 0 && (changed === 1 ? "1 modifica salvata" : `${changed} modifiche salvate`), created > 0 && (created === 1 ? "1 variante nuova" : `${created} varianti nuove`)].filter(Boolean).join(", ") };

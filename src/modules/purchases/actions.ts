@@ -6,6 +6,7 @@ import type { SimpleActionResult } from "@/components/common/confirm-action";
 import { DomainError, domainErrorState, zodFieldErrors, type FormState } from "@/lib/action-result";
 import { requireUser } from "@/lib/auth/dal";
 import { prisma } from "@/lib/db/client";
+import { queueShopifyPush } from "@/modules/shopify/schedule";
 import { formDataToObject, optionalMoney, uuid } from "@/lib/validation/common";
 import { addDocumentLine, createDocument, deleteDocument, documentInputSchema, removeDocumentLine, updateDocument, updateDocumentLineQuantity } from "./service";
 
@@ -45,6 +46,8 @@ async function run(fn: () => Promise<void>, message: string): Promise<SimpleActi
     if (err instanceof DomainError) return { ok: false, error: err.message };
     throw err;
   }
+  // Le giacenze possono essere cambiate: si inviano le variazioni a Shopify.
+  queueShopifyPush();
   revalidatePath("/", "layout");
   return { ok: true, message };
 }

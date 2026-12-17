@@ -8,6 +8,7 @@ import { prisma } from "@/lib/db/client";
 import { appToday } from "@/lib/today";
 import { uuid } from "@/lib/validation/common";
 import { resolveCode, variantPurchaseHistory, type ScannedVariant } from "@/modules/products/service";
+import { queueShopifyPush } from "@/modules/shopify/schedule";
 import { createSale, saleRequestSchema, voidSale } from "./service";
 
 export type ScanItem = {
@@ -71,6 +72,7 @@ export async function createSaleAction(payload: unknown): Promise<CreateSaleResu
   if (!parsed.success) return { ok: false, error: "Dati del carrello non validi: ricarica la pagina e riprova." };
   try {
     const sale = await createSale(prisma, user.id, parsed.data, appToday());
+    queueShopifyPush();
     revalidatePath("/", "layout");
     return { ok: true, id: sale.id, number: sale.number, kind: sale.totals.kind, total: sale.totals.total, warnings: sale.warnings };
   } catch (err) {
@@ -85,6 +87,7 @@ export async function voidSaleAction(id: string, reason: string): Promise<Simple
   if (!parsed.success) return { ok: false, error: "Operazione non valida." };
   try {
     await voidSale(prisma, user.id, parsed.data, String(reason ?? ""));
+    queueShopifyPush();
   } catch (err) {
     if (err instanceof DomainError) return { ok: false, error: err.message };
     throw err;
